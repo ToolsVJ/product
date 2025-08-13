@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Product Listing – DB Storage + Excel Export</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .dropzone { border: 2px dashed #cbd5e1; }
+    .dropzone.dragover { border-color: #2563eb; background: #eff6ff; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+  <div class="max-w-7xl mx-auto p-6">
+    <header class="mb-6 flex items-center justify-between">
+      <h1 class="text-2xl font-bold">Product Listing Form</h1>
+      <div class="flex gap-3">
+        <button id="resetBtn" class="px-4 py-2 rounded-2xl bg-slate-200 hover:bg-slate-300">Reset</button>
+        <button id="saveToDbBtn" class="px-4 py-2 rounded-2xl bg-blue-600 text-white hover:bg-blue-700">Save to Database</button>
+        <button id="exportExcelBtn" class="px-4 py-2 rounded-2xl bg-emerald-600 text-white hover:bg-emerald-700">Export All to Excel</button>
+      </div>
+    </header>
+    <p class="text-sm text-slate-600 mb-6">Fields marked with <span class="text-rose-600 font-semibold">*</span> are required.</p>
+    <form id="productForm" class="space-y-10">
+      <section class="bg-white rounded-2xl shadow p-6">
+        <h2 class="text-xl font-semibold mb-4">Products</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div><label class="block text-sm font-medium">Product ID</label><input name="product_id" class="mt-1 w-full rounded-xl border-slate-300" /></div>
+          <div><label class="block text-sm font-medium">* Product name</label><input name="product_name" required class="mt-1 w-full rounded-xl border-slate-300" /></div>
+          <div><label class="block text-sm font-medium">* Product name (Alt)</label><input name="product_name_alt" required class="mt-1 w-full rounded-xl border-slate-300" /></div>
+          <div class="md:col-span-3"><label class="block text-sm font-medium">* Product keywords</label><input name="keywords" required class="mt-1 w-full rounded-xl border-slate-300" placeholder="comma-separated" /></div>
+        </div>
+      </section>
+      <section class="bg-white rounded-2xl shadow p-6">
+        <h2 class="text-xl font-semibold mb-4">Product Media</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div><label class="block text-sm font-medium">* Product photos (≥4)</label><div id="photosDrop" class="dropzone mt-1 rounded-xl p-4 text-center cursor-pointer"><p class="text-sm">Drop images here or click</p><input id="photosInput" type="file" accept="image/jpeg,image/png" multiple class="hidden" /></div><div id="photosPreview" class="mt-3 grid grid-cols-4 gap-2"></div></div>
+          <div><label class="block text-sm font-medium">Product Video</label><div id="videoDrop" class="dropzone mt-1 rounded-xl p-4 text-center cursor-pointer"><p class="text-sm">Drop video here or click</p><input id="videoInput" type="file" accept="video/*" class="hidden" /></div><div id="videoPreview" class="mt-3 text-sm"></div></div>
+          <div><label class="block text-sm font-medium">Detail Video</label><div id="detailVideoDrop" class="dropzone mt-1 rounded-xl p-4 text-center cursor-pointer"><p class="text-sm">Drop video here or click</p><input id="detailVideoInput" type="file" accept="video/*" class="hidden" /></div><div id="detailVideoPreview" class="mt-3 text-sm"></div></div>
+        </div>
+      </section>
+    </form>
+  </div>
+<script>
+const photoState=[];let videoFile=null,detailVideoFile=null;function setupDropzone(e,t,o){const n=document.getElementById(e),l=document.getElementById(t);n.addEventListener("click",()=>l.click()),n.addEventListener("dragover",e=>{e.preventDefault(),n.classList.add("dragover")}),n.addEventListener("dragleave",()=>n.classList.remove("dragover")),n.addEventListener("drop",e=>{e.preventDefault(),n.classList.remove("dragover"),o(Array.from(e.dataTransfer.files))}),l.addEventListener("change",e=>{o(Array.from(e.target.files)),l.value=""})}function renderPhotos(){const e=document.getElementById("photosPreview");e.innerHTML="",photoState.forEach((t,o)=>{const n=URL.createObjectURL(t),l=document.createElement("figure");l.className="relative",l.innerHTML=`<img src="${n}" alt="photo" class="w-24 h-24 object-cover rounded-xl"/><button type="button" class="absolute -top-2 -right-2 bg-white border rounded-full px-2 text-xs" data-idx="${o}">×</button>`,l.querySelector("button").addEventListener("click",t=>{photoState.splice(parseInt(t.currentTarget.getAttribute("data-idx")),1),renderPhotos()}),e.appendChild(l)})}setupDropzone("photosDrop","photosInput",e=>{e.forEach(e=>{/^image\/(jpeg|png)$/.test(e.type)&&photoState.push(e)}),renderPhotos()}),setupDropzone("videoDrop","videoInput",e=>{const t=e[0];t&&/^video\//.test(t.type)&&(videoFile=t,document.getElementById("videoPreview").textContent=t.name)}),setupDropzone("detailVideoDrop","detailVideoInput",e=>{const t=e[0];t&&/^video\//.test(t.type)&&(detailVideoFile=t,document.getElementById("detailVideoPreview").textContent=t.name)}),document.getElementById("saveToDbBtn").addEventListener("click",async e=>{e.preventDefault();const t=document.getElementById("productForm");if(!t.checkValidity()||photoState.length<4)return void alert("Please fill all required (*) fields and upload at least 4 photos.");const o=new FormData(t);photoState.forEach(e=>o.append("photos",e,e.name)),videoFile&&o.append("video",videoFile,videoFile.name),detailVideoFile&&o.append("detailVideo",detailVideoFile,detailVideoFile.name);try{const n=await fetch("/api/products",{method:"POST",body:o});if(!n.ok)throw new Error(`Server error: ${n.statusText}`);const l=await n.json();alert(l.message),document.getElementById("resetBtn").click()}catch(c){console.error("Failed to save product:",c),alert("Error: Could not save the product.")}}),document.getElementById("exportExcelBtn").addEventListener("click",()=>{window.location.href="/api/products/export"}),document.getElementById("resetBtn").addEventListener("click",()=>{document.getElementById("productForm").reset(),photoState.length=0,videoFile=null,detailVideoFile=null,renderPhotos(),document.getElementById("videoPreview").textContent="",document.getElementById("detailVideoPreview").textContent=""});
+</script>
+</body>
+</html>
